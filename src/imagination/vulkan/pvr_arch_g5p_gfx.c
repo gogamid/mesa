@@ -545,8 +545,12 @@ g5p_check_state(struct pvr_device *device, const VkGraphicsPipelineCreateInfo *c
     * attachment: a depth/stencil-only pass (its render stores the null target, pvr_arch_g5p.c) */
    uint32_t cf_key;
    bool cf_srgb;
-   if (colors && !pvr_g5p_format_pbe(cf, &cf_key, &cf_srgb))
-      return G5P_REFUSE(device, "colour attachment format %s", vk_Format_to_str(cf));
+   if (colors && !pvr_g5p_format_pbe(cf, &cf_key, &cf_srgb)) {
+      const char *source = g5p_rp_override ? "saved variant" :
+                           create_info->renderPass ? "render pass" : "dynamic rendering";
+      return G5P_REFUSE(device, "colour attachment format %s (%#x, %s, %u active targets)",
+                        vk_Format_to_str(cf), (unsigned)cf, source, colors);
+   }
    /* a depth/stencil attachment: the ZLS formats (pvr_g5p_ds.c), no depth bounds */
    if (ds && s->ds && s->ds->depth.bounds_test.enable)
       return G5P_REFUSE(device, "a depth bounds test");
