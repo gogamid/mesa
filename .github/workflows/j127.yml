@@ -1,0 +1,39 @@
+name: J127 Mesa diagnostic
+on:
+  push:
+    branches: [j127-g5p-format]
+permissions:
+  contents: read
+jobs:
+  mesa:
+    if: github.repository == 'gogamid/mesa'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Orchard
+        run: |
+          curl -fsSL --retry 3 https://github.com/OrchardLinux/tools/releases/download/v0.4.57/orchard-linux-aarch64 -o "$RUNNER_TEMP/orchard"
+          echo "0c16e26960cc3a0e90ffba0268bed60470623d14817ded37515b7e025f90f2e0  $RUNNER_TEMP/orchard" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/orchard"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          sudo apt-get update -qq
+          sudo apt-get install -y podman zstd rsync
+          df -h .
+      - name: Build with the checked-out Mesa tree
+        run: timeout -k 30 85m orchard build --device j127 --mesa "$PWD"
+      - name: Collect only the Mesa package
+        if: success() || failure()
+        run: |
+          mkdir -p artifact
+          find "$HOME/.cache/orchard" "$GITHUB_WORKSPACE" -name 'mesa-*-aarch64.pkg.tar.zst' -type f -print -exec cp {} artifact/ \;
+          cd artifact
+          sha256sum *.pkg.tar.zst > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: mesa-j127-${{ github.sha }}
+          path: artifact/
+          retention-days: 7
