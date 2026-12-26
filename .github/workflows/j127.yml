@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Prepare Orchard
@@ -20,7 +20,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/orchard"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
           sudo apt-get update -qq
-          sudo apt-get install -y podman zstd rsync
+          sudo apt-get install -y podman zstd rsync libarchive-tools librsvg2-bin imagemagick libsystemd-dev
+          bsdtar --version
           df -h .
       - name: Build with the checked-out Mesa tree
         run: timeout -k 30 85m orchard build --device j127 --mesa "$PWD"
@@ -28,11 +29,11 @@ jobs:
         if: success() || failure()
         run: |
           mkdir -p artifact
-          find "$HOME/.cache/orchard" "$GITHUB_WORKSPACE" -name 'mesa-*-aarch64.pkg.tar.zst' -type f -print -exec cp {} artifact/ \;
+          find "$HOME/.cache/orchard/checkouts/omarchy-a/out/components" -name 'mesa-*-aarch64.pkg.tar.zst' -type f -print -exec cp {} artifact/ \;
           cd artifact
           sha256sum *.pkg.tar.zst > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        if: success() || failure()
+      - uses: actions/upload-artifact@v6
+        if: always() && hashFiles('artifact/*.pkg.tar.zst') != ''
         with:
           name: mesa-j127-${{ github.sha }}
           path: artifact/
