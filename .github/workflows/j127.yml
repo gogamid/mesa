@@ -26,7 +26,9 @@ jobs:
       - name: Build with the checked-out Mesa tree
         # packages/ci resolves the package server from GITHUB_REPOSITORY.
         # Use its OrchardLinux/packages default when building in a Mesa fork.
-        run: env -u GITHUB_REPOSITORY timeout -k 30 85m orchard build --device j127 --mesa "$PWD"
+        # CI selects published sources in packages/ci/build-package; a
+        # --mesa checkout requires its incremental source-tree mode.
+        run: env -u CI -u GITHUB_REPOSITORY timeout -k 30 85m orchard build --device j127 --mesa "$PWD"
       - name: Collect only the Mesa package
         if: success() || failure()
         run: |
