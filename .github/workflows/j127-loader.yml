@@ -1,0 +1,60 @@
+name: J127 split-plane loader
+on:
+  push:
+    branches: [j127-loader-ci]
+permissions:
+  contents: read
+jobs:
+  loader:
+    if: github.repository == 'gogamid/mesa'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 50
+    container: debian:bookworm
+    defaults:
+      run:
+        shell: bash
+    env:
+      ORCHARD_BUILD_NATIVE: '1'
+      ORCHARD_BUILD_ENV_ID: debian-bookworm-arm64-llvm19
+      LOADER_REV: a6c7d92d81bacae32f4bd06774e44cae95d2f6f2
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -y git ca-certificates curl python3 pigz rsync libarchive-tools zstd python3-jsonschema busybox-static
+      - uses: actions/checkout@v6
+        with:
+          repository: OrchardLinux/orchard
+          ref: b4ed40327ba58154fc692c851d601994080092a2
+          fetch-depth: 0
+          path: orchard
+          persist-credentials: false
+      - name: Prepare Orchard
+        run: |
+          curl -fsSL --retry 3 https://github.com/OrchardLinux/tools/releases/download/v0.4.57/orchard-linux-aarch64 -o /usr/local/bin/orchard
+          echo '0c16e26960cc3a0e90ffba0268bed60470623d14817ded37515b7e025f90f2e0  /usr/local/bin/orchard' | sha256sum -c -
+          chmod +x /usr/local/bin/orchard
+          git config --global --add safe.directory "$PWD/orchard"
+          printf 'url=https://github.com/gogamid/m1n1.git\ncommit=%s\n' "$LOADER_REV" > orchard/boot/m1n1/upstream.lock
+          bash orchard/ci/install-toolchains kernel m1n1
+          df -h .
+      - uses: actions/cache@v4
+        with:
+          path: cache/ccache/kernel
+          key: j127-loader-${{ github.sha }}
+          restore-keys: j127-loader-
+      - name: Build with the pinned loader
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH" ORCHARD_CACHE_DIR="$PWD/cache"
+          orchard/bin/orchard build "$PWD/orchard/examples/minimal-boot" --device j127 --busybox /bin/busybox --cache "$PWD/cache"
+          mapfile -t loaders < <(find cache/components/m1n1 -name m1n1.bin -type f)
+          test "${#loaders[@]}" = 1
+          cp "${loaders[0]}" m1n1.bin
+          test -s m1n1.bin
+          sha256sum m1n1.bin > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: j127-loader-${{ env.LOADER_REV }}
+          path: |
+            m1n1.bin
+            SHA256SUMS
+          retention-days: 7
