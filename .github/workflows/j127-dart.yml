@@ -37,7 +37,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/OrchardLinux/tools/releases/download/v0.4.57/orchard-linux-aarch64 -o /usr/local/bin/orchard
           echo '0c16e26960cc3a0e90ffba0268bed60470623d14817ded37515b7e025f90f2e0  /usr/local/bin/orchard' | sha256sum -c -
           chmod +x /usr/local/bin/orchard
-          bash orchard/kernel/install-toolchain
+          bash orchard/ci/install-toolchains kernel recovery
           git config --global --add safe.directory "$PWD/linux"
           git config --global --add safe.directory "$PWD/orchard"
           df -h .
