@@ -1,0 +1,78 @@
+name: J127 display kernel
+on:
+  push:
+    branches: [j127-kernel-ci]
+permissions:
+  contents: read
+jobs:
+  kernel:
+    if: github.repository == 'gogamid/mesa'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    container: debian:bookworm
+    defaults:
+      run:
+        shell: bash
+    env:
+      ORCHARD_BUILD_NATIVE: '1'
+      ORCHARD_BUILD_ENV_ID: debian-bookworm-arm64-llvm19
+    steps:
+      - run: |
+          apt-get update -qq
+          apt-get install -y git ca-certificates curl python3 pigz rsync libarchive-tools zstd python3-jsonschema
+      - uses: actions/checkout@v6
+        with:
+          repository: gogamid/linux
+          ref: f40ff17645ba22bf731b5474edd5a5e60bfe99a3
+          path: linux
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: OrchardLinux/orchard
+          ref: b4ed40327ba58154fc692c851d601994080092a2
+          path: orchard
+          persist-credentials: false
+      - name: Install Orchard and toolchain
+        run: |
+          curl -fsSL --retry 3 https://github.com/OrchardLinux/tools/releases/download/v0.4.57/orchard-linux-aarch64 -o /usr/local/bin/orchard
+          echo '0c16e26960cc3a0e90ffba0268bed60470623d14817ded37515b7e025f90f2e0  /usr/local/bin/orchard' | sha256sum -c -
+          chmod +x /usr/local/bin/orchard
+          bash orchard/kernel/install-toolchain
+          git config --global --add safe.directory "$PWD/linux"
+          git config --global --add safe.directory "$PWD/orchard"
+          df -h .
+      - uses: actions/cache@v4
+        with:
+          path: cache/ccache/kernel
+          key: j127-kernel-${{ github.sha }}
+          restore-keys: j127-kernel-
+      - name: Build a separate development kernel
+        run: |
+          export ORCHARD_CACHE_DIR="$PWD/cache"
+          echo "-dart-${GITHUB_SHA:0:8}" > linux/localversion-j127
+          orchard/bin/orchard build --device j127 --kernel "$PWD/linux" --cache "$PWD/cache"
+      - name: Bundle image and matching modules
+        run: |
+          out=linux/.orchard-out/apple-16k/output
+          release=$(cat "$out/include/config/kernel.release")
+          echo "Kernel release: $release"
+          [[ "$release" == *"-dart-${GITHUB_SHA:0:8}"* ]]
+          mkdir -p install/lib/modules
+          cp "$out/arch/arm64/boot/Image" install/
+          cp "$out/arch/arm64/boot/dts/apple/s8001-j127.dtb" install/
+          find cache linux/.orchard-out -path "*/lib/modules/$release" -type d -print
+          modules=$(find cache linux/.orchard-out -path "*/lib/modules/$release" -type d -exec du -sk {} \; | sort -rn | awk 'NR==1 {print $2}')
+          test -d "$modules"
+          cp -a "$modules" install/lib/modules/
+          pvr=$(find install/lib/modules -name 'powervr.ko*' -print -quit)
+          test -n "$pvr"
+          [[ "$(modinfo -F vermagic "$pvr")" == "$release "* ]]
+          tar -C install -czf j127-kernel.tar.gz .
+          sha256sum j127-kernel.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: j127-dart-${{ github.sha }}
+          path: |
+            j127-kernel.tar.gz
+            SHA256SUMS
+          retention-days: 7
