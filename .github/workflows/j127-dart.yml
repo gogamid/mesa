@@ -50,7 +50,7 @@ jobs:
         run: |
           export ORCHARD_CACHE_DIR="$PWD/cache"
           echo "-dart-${GITHUB_SHA:0:8}" > linux/localversion-j127
-          orchard/bin/orchard build --device j127 --kernel "$PWD/linux" --cache "$PWD/cache"
+          orchard/bin/orchard build "$PWD/linux" --device j127 --kernel "$PWD/linux" --cache "$PWD/cache"
       - name: Bundle image and matching modules
         run: |
           out=linux/.orchard-out/apple-16k/output
