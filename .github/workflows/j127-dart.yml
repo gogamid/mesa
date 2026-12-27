@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: gogamid/linux
-          ref: f40ff17645ba22bf731b5474edd5a5e60bfe99a3
+          ref: 83cc621c7008765b8fe6f9205d65c17a330703aa
           path: linux
           persist-credentials: false
       - uses: actions/checkout@v6
