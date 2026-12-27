@@ -45,7 +45,9 @@ jobs:
       - name: Build with the pinned loader
         run: |
           export PATH="$HOME/.cargo/bin:$PATH" ORCHARD_CACHE_DIR="$PWD/cache"
-          orchard/bin/orchard build "$PWD/orchard/examples/minimal-boot" --device j127 --busybox /bin/busybox --cache "$PWD/cache"
+          curl -fsSL --retry 3 https://github.com/OrchardLinux/orchard/releases/download/dev-20261225.2229/pongo.bin -o pongo.bin
+          echo '90a27da2fc4e34c8667d0a180cf22b405f01e4652d5fe5df40104aff41573192  pongo.bin' | sha256sum -c -
+          orchard/bin/orchard build "$PWD/orchard/examples/minimal-boot" --device j127 --pongo "$PWD/pongo.bin" --busybox /bin/busybox --cache "$PWD/cache"
           mapfile -t loaders < <(find cache/components/m1n1 -name m1n1.bin -type f)
           test "${#loaders[@]}" = 1
           cp "${loaders[0]}" m1n1.bin
