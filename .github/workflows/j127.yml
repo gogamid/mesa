@@ -7,7 +7,7 @@ permissions:
 jobs:
   mesa:
     if: github.repository == 'gogamid/mesa'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 100
     steps:
       - uses: actions/checkout@v6
@@ -22,8 +22,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y podman zstd rsync libarchive-tools librsvg2-bin imagemagick libsystemd-dev
           bsdtar --version
-          # Ubuntu 24.04 ships ImageMagick 6. The boot artwork generator
-          # uses the ImageMagick 7 name for a plain image conversion.
+          # Check the root image recipe's namespace before compiling Mesa.
+          podman --version
+          podman run --rm --userns keep-id:uid=0,gid=0 docker.io/library/debian:trixie-slim \
+            sh -ec 'test "$(id -u):$(id -g)" = 0:0'
+          # Allow ImageMagick 6 for the artwork generator's plain conversion.
           if ! command -v magick >/dev/null; then
             ln -s "$(command -v convert)" "$RUNNER_TEMP/magick"
             convert -size 1x1 xc:white png:- | "$RUNNER_TEMP/magick" png:- -alpha extract -depth 8 gray:- | wc -c | grep -x 1
